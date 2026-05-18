@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulação — Corrida dos Algoritmos</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;800&display=swap');
+
+:root {
+  --bg:      #0e0f13;
+  --surface: #161820;
+  --card:    #1c1e28;
+  --border:  #2a2d3e;
+  --text:    #e8e9f0;
+  --muted:   #5a5d72;
+  --bubble:  #f97316;
+  --select:  #38bdf8;
+  --insert:  #4ade80;
+  --swap:    #f43f5e;
+  --cmp:     #a78bfa;
+  --active:  #fbbf24;
+  --mono:    'JetBrains Mono', monospace;
+  --display: 'Syne', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── HEADER ── */
+header {
+  padding: 1.5rem 2rem 1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+header h1 {
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+}
+
+header h1 span { color: var(--active); }
+
+.header-meta {
+  font-size: .7rem;
+  color: var(--muted);
+  letter-spacing: .1em;
+}
+
+/* ── CONTROLS ── */
+.controls {
+  padding: 1rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.ctrl-label {
+  font-size: .65rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: .75rem;
+  padding: .4rem .9rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: all .15s;
+  letter-spacing: .04em;
+}
+
+.btn:hover { border-color: var(--active); color: var(--active); }
+
+.btn.active-algo {
+  border-color: currentColor;
+  font-weight: 700;
+}
+
+.btn.bubble.active-algo  { color: var(--bubble); border-color: var(--bubble); background: rgba(249,115,22,.1); }
+.btn.select.active-algo  { color: var(--select); border-color: var(--select); background: rgba(56,189,248,.1); }
+.btn.insert.active-algo  { color: var(--insert); border-color: var(--insert); background: rgba(74,222,128,.1); }
+
+.btn.scenario.active-scenario {
+  background: rgba(251,191,36,.1);
+  border-color: var(--active);
+  color: var(--active);
+}
+
+.btn-play {
+  background: var(--active);
+  color: #000;
+  border-color: var(--active);
+  font-weight: 700;
+  padding: .4rem 1.2rem;
+}
+
+.btn-play:hover { opacity: .85; color: #000; border-color: var(--active); }
+.btn-play:disabled { opacity: .4; cursor: default; }
+
+.speed-wrap {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+input[type=range] {
+  -webkit-appearance: none;
+  width: 80px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  outline: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--active);
+  cursor: pointer;
+}
+
+/* ── MAIN AREA ── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── VISUALIZER ── */
+.viz-area {
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  overflow-y: auto;
+}
+
+.viz-title {
+  font-size: .65rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: .5rem;
+}
+
+/* Barras */
+.bars-container {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 200px;
+  padding: 0 .5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+}
+
+.bar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.bar {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  transition: height .25s ease, background .15s;
+  position: relative;
+  min-height: 6px;
+}
+
+.bar.default  { background: #2a3a5e; }
+.bar.compare  { background: var(--cmp); box-shadow: 0 0 12px rgba(167,139,250,.5); }
+.bar.swapping { background: var(--swap); box-shadow: 0 0 14px rgba(244,63,94,.6); }
+.bar.sorted   { background: var(--insert); }
+.bar.pivot    { background: var(--active); }
+
+.bar-code {
+  font-size: .6rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* Cards de produtos */
+.produtos-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: .5rem;
+}
+
+.prod-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .6rem .7rem;
+  transition: border-color .15s, transform .2s, background .15s;
+  cursor: default;
+}
+
+.prod-card.compare  { border-color: var(--cmp);  background: rgba(167,139,250,.08); transform: translateY(-3px); }
+.prod-card.swapping { border-color: var(--swap); background: rgba(244,63,94,.08);   transform: translateY(-5px); }
+.prod-card.sorted   { border-color: var(--insert); background: rgba(74,222,128,.06); }
+
+.prod-codigo {
+  font-size: .65rem;
+  color: var(--muted);
+  margin-bottom: .2rem;
+}
+
+.prod-nome {
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: .15rem;
+}
+
+.prod-preco {
+  font-size: .68rem;
+  color: var(--active);
+}
+
+/* Step info */
+.step-info {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.2rem;
+  font-size: .8rem;
+  line-height: 1.7;
+  min-height: 64px;
+}
+
+.step-info .highlight { color: var(--active); font-weight: 700; }
+.step-info .cmp-word  { color: var(--cmp); }
+.step-info .swp-word  { color: var(--swap); }
+.step-info .ok-word   { color: var(--insert); }
+
+/* ── PAINEL LATERAL ── */
+.sidebar {
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.sidebar-section {
+  padding: 1.2rem 1.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sidebar-section h3 {
+  font-size: .65rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: .9rem;
+}
+
+/* Contadores */
+.counters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .6rem;
+}
+
+.counter-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: .8rem;
+  text-align: center;
+}
+
+.counter-val {
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: .25rem;
+}
+
+.counter-val.cmp  { color: var(--cmp); }
+.counter-val.swp  { color: var(--swap); }
+
+.counter-lbl {
+  font-size: .6rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Progresso */
+.progress-bar-wrap {
+  background: var(--border);
+  border-radius: 3px;
+  height: 4px;
+  overflow: hidden;
+  margin-top: .5rem;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--active);
+  transition: width .3s ease;
+}
+
+.progress-label {
+  font-size: .65rem;
+  color: var(--muted);
+  margin-top: .4rem;
+}
+
+/* Pseudocódigo */
+.pseudocode {
+  font-size: .72rem;
+  line-height: 1.9;
+  color: var(--muted);
+}
+
+.pseudocode .line {
+  padding: .1rem .4rem;
+  border-radius: 3px;
+  transition: background .15s, color .15s;
+  white-space: pre;
+}
+
+.pseudocode .line.active-line {
+  background: rgba(251,191,36,.12);
+  color: var(--active);
+}
+
+.pseudocode .kw  { color: var(--select); }
+.pseudocode .fn  { color: var(--bubble); }
+.pseudocode .cm  { color: #3a3d50; }
+
+/* Legenda */
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: .72rem;
+  color: var(--muted);
+}
+
+.legend-dot {
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Histórico */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+  max-height: 160px;
+  overflow-y: auto;
+  font-size: .68rem;
+}
+
+.history-item {
+  padding: .25rem .5rem;
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--muted);
+  border-left: 2px solid var(--border);
+}
+
+.history-item.swap { border-left-color: var(--swap); color: #f43f5e99; }
+.history-item.cmp  { border-left-color: var(--cmp); }
+.history-item.done { border-left-color: var(--insert); color: #4ade8099; }
+
+/* ── RESULTADO FINAL ── */
+.resultado-banner {
+  display: none;
+  background: linear-gradient(135deg, rgba(74,222,128,.1), rgba(74,222,128,.03));
+  border: 1px solid var(--insert);
+  border-radius: 8px;
+  padding: 1rem 1.2rem;
+  text-align: center;
+}
+
+.resultado-banner.show { display: block; }
+
+.resultado-banner h3 {
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--insert);
+  margin-bottom: .3rem;
+}
+
+.resultado-banner p {
+  font-size: .72rem;
+  color: var(--muted);
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Corrida dos <span>Algoritmos</span></h1>
+  <div class="header-meta">THIAGO HOEGEN · UNISENI ADS · TUTORIA 6</div>
+</header>
+
+<div class="controls">
+  <div class="ctrl-group">
+    <span class="ctrl-label">Algoritmo</span>
+    <button class="btn bubble active-algo" onclick="setAlgo('bubble',this)">Bubble Sort</button>
+    <button class="btn select" onclick="setAlgo('select',this)">Selection Sort</button>
+    <button class="btn insert" onclick="setAlgo('insert',this)">Insertion Sort</button>
+  </div>
+
+  <div class="ctrl-group">
+    <span class="ctrl-label">Cenário</span>
+    <button class="btn scenario active-scenario" onclick="setScenario('random',this)">Aleatório</button>
+    <button class="btn scenario" onclick="setScenario('sorted',this)">Já Ordenado</button>
+    <button class="btn scenario" onclick="setScenario('reverse',this)">Inverso</button>
+  </div>
+
+  <div class="ctrl-group">
+    <span class="ctrl-label">Velocidade</span>
+    <div class="speed-wrap">
+      <span style="font-size:.65rem;color:var(--muted)">Lento</span>
+      <input type="range" id="speedRange" min="1" max="5" value="3">
+      <span style="font-size:.65rem;color:var(--muted)">Rápido</span>
+    </div>
+  </div>
+
+  <div class="ctrl-group" style="margin-left:auto;">
+    <button class="btn" onclick="resetSim()">↺ Reset</button>
+    <button class="btn btn-play" id="btnPlay" onclick="togglePlay()">▶ Iniciar</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="viz-area">
+
+    <div>
+      <div class="viz-title">Barras — altura proporcional ao código do produto</div>
+      <div class="bars-container" id="barsContainer"></div>
+    </div>
+
+    <div>
+      <div class="viz-title">Produtos — dados reais do vetor</div>
+      <div class="produtos-grid" id="prodGrid"></div>
+    </div>
+
+    <div>
+      <div class="viz-title">Passo atual</div>
+      <div class="step-info" id="stepInfo">Selecione um algoritmo e clique em <strong>Iniciar</strong>.</div>
+    </div>
+
+    <div class="resultado-banner" id="resultBanner">
+      <h3>✓ Ordenação Concluída</h3>
+      <p id="resultText"></p>
+    </div>
+
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <div class="sidebar-section">
+      <h3>Contadores</h3>
+      <div class="counters">
+        <div class="counter-box">
+          <div class="counter-val cmp" id="cmpCount">0</div>
+          <div class="counter-lbl">Comparações</div>
+        </div>
+        <div class="counter-box">
+          <div class="counter-val swp" id="swpCount">0</div>
+          <div class="counter-lbl">Trocas</div>
+        </div>
+      </div>
+      <div class="progress-bar-wrap" style="margin-top:.8rem">
+        <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+      </div>
+      <div class="progress-label" id="progressLabel">0 / 0 passos</div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Pseudocódigo</h3>
+      <div class="pseudocode" id="pseudocode"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Legenda</h3>
+      <div class="legend">
+        <div class="legend-row"><div class="legend-dot" style="background:var(--cmp)"></div>Comparando dois elementos</div>
+        <div class="legend-row"><div class="legend-dot" style="background:var(--swap)"></div>Trocando de posição</div>
+        <div class="legend-row"><div class="legend-dot" style="background:var(--insert)"></div>Posição definida / ordenado</div>
+        <div class="legend-row"><div class="legend-dot" style="background:var(--active)"></div>Elemento pivô / chave</div>
+        <div class="legend-row"><div class="legend-dot" style="background:#2a3a5e"></div>Sem ação</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Histórico de operações</h3>
+      <div class="history" id="history"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── DADOS REAIS DO CÓDIGO C ──
+const PRODUTOS_BASE = [
+  { codigo:1,  nome:'Whey Protein', preco:129.90 },
+  { codigo:2,  nome:'BCAA 200cp',   preco:59.90  },
+  { codigo:3,  nome:'Creatina',     preco:89.90  },
+  { codigo:4,  nome:'ZMA 90cp',     preco:44.90  },
+  { codigo:5,  nome:'Omega-3',      preco:39.90  },
+  { codigo:6,  nome:'Glutamina',    preco:69.90  },
+  { codigo:7,  nome:'Pré-Treino',   preco:99.90  },
+  { codigo:8,  nome:'Colágeno',     preco:49.90  },
+  { codigo:9,  nome:'Vitamina C',   preco:29.90  },
+  { codigo:10, nome:'Magnésio',     preco:34.90  },
+];
+
+const SCENARIOS = {
+  random:  [1,3,2,7,9,8,5,6,10,4],
+  sorted:  [1,2,3,4,5,6,7,8,9,10],
+  reverse: [10,9,8,7,6,5,4,3,2,1],
+};
+
+const PSEUDOS = {
+  bubble: [
+    '<span class="kw">para</span> i = 0 até n-2:',
+    '  <span class="kw">para</span> j = 0 até n-2-i:',
+    '    comparacoes++',
+    '    <span class="kw">se</span> v[j].codigo > v[j+1].codigo:',
+    '      trocar(v[j], v[j+1])',
+    '      trocas++',
+    '    <span class="cm">// fim se</span>',
+    '  <span class="cm">// fim para j</span>',
+    '<span class="cm">// fim para i</span>',
+  ],
+  select: [
+    '<span class="kw">para</span> i = 0 até n-2:',
+    '  min = i',
+    '  <span class="kw">para</span> j = i+1 até n-1:',
+    '    comparacoes++',
+    '    <span class="kw">se</span> v[j].codigo < v[min].codigo:',
+    '      min = j',
+    '    <span class="cm">// fim se</span>',
+    '  <span class="cm">// fim para j</span>',
+    '  <span class="kw">se</span> min != i: trocar(v[i], v[min]); trocas++',
+    '<span class="cm">// fim para i</span>',
+  ],
+  insert: [
+    '<span class="kw">para</span> i = 1 até n-1:',
+    '  chave = v[i]',
+    '  j = i - 1',
+    '  <span class="kw">enquanto</span> j >= 0:',
+    '    comparacoes++',
+    '    <span class="kw">se</span> v[j].codigo > chave.codigo:',
+    '      v[j+1] = v[j]',
+    '      trocas++; j--',
+    '    <span class="kw">senão</span>: break',
+    '  v[j+1] = chave',
+    '<span class="cm">// fim para i</span>',
+  ],
+};
+
+// ── ESTADO ──
+let currentAlgo     = 'bubble';
+let currentScenario = 'random';
+let arr             = [];
+let steps           = [];
+let stepIdx         = 0;
+let playing         = false;
+let timer           = null;
+let comparacoes     = 0;
+let trocas          = 0;
+let sortedSet       = new Set();
+
+function getDelay() {
+  const v = parseInt(document.getElementById('speedRange').value);
+  return [800, 500, 300, 150, 60][v - 1];
+}
+
+// ── GERAÇÃO DE PASSOS ──
+function gerarPassosBubble(a) {
+  const v = [...a], passos = [], n = v.length;
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < n - 1 - i; j++) {
+      passos.push({ type:'compare', i:j, j:j+1, arr:[...v], line:2 });
+      if (v[j].codigo > v[j+1].codigo) {
+        [v[j], v[j+1]] = [v[j+1], v[j]];
+        passos.push({ type:'swap', i:j, j:j+1, arr:[...v], line:4 });
+      }
+    }
+    passos.push({ type:'sorted', idx:n-1-i, arr:[...v], line:8 });
+  }
+  passos.push({ type:'sorted', idx:0, arr:[...v], line:8 });
+  passos.push({ type:'done', arr:[...v] });
+  return passos;
+}
+
+function gerarPassosSelection(a) {
+  const v = [...a], passos = [], n = v.length;
+  for (let i = 0; i < n - 1; i++) {
+    let min = i;
+    passos.push({ type:'pivot', idx:i, arr:[...v], line:1 });
+    for (let j = i + 1; j < n; j++) {
+      passos.push({ type:'compare', i:min, j:j, arr:[...v], line:3 });
+      if (v[j].codigo < v[min].codigo) {
+        min = j;
+        passos.push({ type:'newmin', idx:min, arr:[...v], line:5 });
+      }
+    }
+    if (min !== i) {
+      [v[i], v[min]] = [v[min], v[i]];
+      passos.push({ type:'swap', i:i, j:min, arr:[...v], line:8 });
+    }
+    passos.push({ type:'sorted', idx:i, arr:[...v], line:8 });
+  }
+  passos.push({ type:'sorted', idx:n-1, arr:[...v], line:9 });
+  passos.push({ type:'done', arr:[...v] });
+  return passos;
+}
+
+function gerarPassosInsertion(a) {
+  const v = [...a], passos = [], n = v.length;
+  passos.push({ type:'sorted', idx:0, arr:[...v], line:0 });
+  for (let i = 1; i < n; i++) {
+    const chave = v[i];
+    passos.push({ type:'pivot', idx:i, arr:[...v], line:1 });
+    let j = i - 1;
+    let moved = false;
+    while (j >= 0) {
+      passos.push({ type:'compare', i:j, j:j+1, arr:[...v], line:4 });
+      if (v[j].codigo > chave.codigo) {
+        v[j + 1] = v[j];
+        passos.push({ type:'swap', i:j, j:j+1, arr:[...v], line:6 });
+        moved = true;
+        j--;
+      } else {
+        passos.push({ type:'break', arr:[...v], line:8 });
+        break;
+      }
+    }
+    v[j + 1] = chave;
+    passos.push({ type:'insert', idx:j+1, arr:[...v], line:9 });
+    for (let k = 0; k <= i; k++) passos.push({ type:'sorted', idx:k, arr:[...v], line:0 });
+  }
+  passos.push({ type:'done', arr:[...v] });
+  return passos;
+}
+
+// ── RENDER ──
+function renderBars(a, highlights) {
+  const container = document.getElementById('barsContainer');
+  const maxCod = 10;
+  container.innerHTML = '';
+  a.forEach((p, i) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'bar-wrap';
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const pct = (p.codigo / maxCod) * 100;
+    bar.style.height = pct + '%';
+    if (sortedSet.has(i))          bar.className += ' sorted';
+    else if (highlights?.swap?.includes(i))  bar.className += ' swapping';
+    else if (highlights?.cmp?.includes(i))   bar.className += ' compare';
+    else if (highlights?.pivot === i)        bar.className += ' pivot';
+    else bar.className += ' default';
+    const lbl = document.createElement('div');
+    lbl.className = 'bar-code';
+    lbl.textContent = p.codigo;
+    wrap.appendChild(bar);
+    wrap.appendChild(lbl);
+    container.appendChild(wrap);
+  });
+}
+
+function renderGrid(a, highlights) {
+  const grid = document.getElementById('prodGrid');
+  grid.innerHTML = '';
+  a.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'prod-card';
+    if (sortedSet.has(i))                    card.className += ' sorted';
+    else if (highlights?.swap?.includes(i))  card.className += ' swapping';
+    else if (highlights?.cmp?.includes(i))   card.className += ' compare';
+    card.innerHTML = `
+      <div class="prod-codigo">COD #${String(p.codigo).padStart(2,'0')}</div>
+      <div class="prod-nome">${p.nome}</div>
+      <div class="prod-preco">R$ ${p.preco.toFixed(2)}</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function renderPseudo(lineIdx) {
+  const lines = PSEUDOS[currentAlgo];
+  const el = document.getElementById('pseudocode');
+  el.innerHTML = lines.map((l, i) =>
+    `<div class="line ${i === lineIdx ? 'active-line' : ''}">${l}</div>`
+  ).join('');
+}
+
+function updateCounters() {
+  document.getElementById('cmpCount').textContent = comparacoes;
+  document.getElementById('swpCount').textContent = trocas;
+}
+
+function updateProgress() {
+  const pct = steps.length ? (stepIdx / steps.length * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `${stepIdx} / ${steps.length} passos`;
+}
+
+function addHistory(msg, type) {
+  const h = document.getElementById('history');
+  const item = document.createElement('div');
+  item.className = `history-item ${type}`;
+  item.textContent = msg;
+  h.insertBefore(item, h.firstChild);
+  if (h.children.length > 30) h.removeChild(h.lastChild);
+}
+
+function setStepInfo(html) {
+  document.getElementById('stepInfo').innerHTML = html;
+}
+
+// ── APLICAR PASSO ──
+function applyStep(step) {
+  const a = step.arr;
+  let highlights = {};
+
+  switch (step.type) {
+    case 'compare':
+      comparacoes++;
+      highlights = { cmp: [step.i, step.j] };
+      setStepInfo(`<span class="cmp-word">Comparando</span> <span class="highlight">[${step.i}] ${a[step.i]?.nome} (cod.${a[step.i]?.codigo})</span> com <span class="highlight">[${step.j}] ${a[step.j]?.nome} (cod.${a[step.j]?.codigo})</span>`);
+      addHistory(`CMP [${step.i}]↔[${step.j}] cod.${a[step.i]?.codigo} vs cod.${a[step.j]?.codigo}`, 'cmp');
+      break;
+    case 'swap':
+      trocas++;
+      highlights = { swap: [step.i, step.j] };
+      setStepInfo(`<span class="swp-word">Trocando</span> <span class="highlight">${a[step.i]?.nome} (cod.${a[step.i]?.codigo})</span> ↔ <span class="highlight">${a[step.j]?.nome} (cod.${a[step.j]?.codigo})</span>`);
+      addHistory(`SWP [${step.i}]↔[${step.j}] cod.${a[step.i]?.codigo} ↔ cod.${a[step.j]?.codigo}`, 'swap');
+      break;
+    case 'sorted':
+      sortedSet.add(step.idx);
+      setStepInfo(`<span class="ok-word">Posição [${step.idx}] definida</span> — ${a[step.idx]?.nome} (cod.${a[step.idx]?.codigo}) está no lugar certo`);
+      break;
+    case 'pivot':
+      highlights = { pivot: step.idx };
+      setStepInfo(`Elemento <span class="highlight">chave/pivô: ${a[step.idx]?.nome} (cod.${a[step.idx]?.codigo})</span> na posição [${step.idx}]`);
+      break;
+    case 'newmin':
+      highlights = { pivot: step.idx };
+      setStepInfo(`Novo mínimo encontrado: <span class="highlight">${a[step.idx]?.nome} (cod.${a[step.idx]?.codigo})</span>`);
+      break;
+    case 'insert':
+      sortedSet.add(step.idx);
+      highlights = { pivot: step.idx };
+      setStepInfo(`<span class="ok-word">Inserindo</span> elemento na posição <span class="highlight">[${step.idx}]</span>`);
+      break;
+    case 'break':
+      setStepInfo(`<span class="ok-word">break</span> — elemento já está na posição correta, parando comparações`);
+      break;
+    case 'done':
+      for (let k = 0; k < a.length; k++) sortedSet.add(k);
+      setStepInfo(`<span class="ok-word">✓ Ordenação concluída!</span> <span class="highlight">${comparacoes} comparações</span>, <span class="highlight">${trocas} trocas</span>`);
+      document.getElementById('resultBanner').classList.add('show');
+      document.getElementById('resultText').textContent =
+        `${comparacoes} comparações · ${trocas} trocas · ${steps.length} passos totais`;
+      stopPlay();
+      break;
+  }
+
+  renderBars(a, highlights);
+  renderGrid(a, highlights);
+  renderPseudo(step.line ?? -1);
+  updateCounters();
+  updateProgress();
+}
+
+// ── CONTROLES ──
+function togglePlay() {
+  if (playing) stopPlay();
+  else startPlay();
+}
+
+function startPlay() {
+  if (stepIdx >= steps.length) return;
+  playing = true;
+  document.getElementById('btnPlay').textContent = '⏸ Pausar';
+  tick();
+}
+
+function stopPlay() {
+  playing = false;
+  clearTimeout(timer);
+  document.getElementById('btnPlay').textContent = '▶ Continuar';
+  if (stepIdx >= steps.length) {
+    document.getElementById('btnPlay').textContent = '✓ Concluído';
+    document.getElementById('btnPlay').disabled = true;
+  }
+}
+
+function tick() {
+  if (!playing || stepIdx >= steps.length) { stopPlay(); return; }
+  applyStep(steps[stepIdx]);
+  stepIdx++;
+  timer = setTimeout(tick, getDelay());
+}
+
+function resetSim() {
+  stopPlay();
+  stepIdx = 0; comparacoes = 0; trocas = 0;
+  sortedSet = new Set();
+  document.getElementById('resultBanner').classList.remove('show');
+  document.getElementById('btnPlay').textContent = '▶ Iniciar';
+  document.getElementById('btnPlay').disabled = false;
+  document.getElementById('history').innerHTML = '';
+  updateCounters();
+  updateProgress();
+
+  // monta vetor com base no cenário
+  const order = SCENARIOS[currentScenario];
+  arr = order.map(cod => ({ ...PRODUTOS_BASE.find(p => p.codigo === cod) }));
+
+  if (currentAlgo === 'bubble')      steps = gerarPassosBubble(arr);
+  else if (currentAlgo === 'select') steps = gerarPassosSelection(arr);
+  else                               steps = gerarPassosInsertion(arr);
+
+  renderBars(arr, {});
+  renderGrid(arr, {});
+  renderPseudo(-1);
+  setStepInfo('Clique em <strong>▶ Iniciar</strong> para começar a simulação.');
+}
+
+function setAlgo(algo, btn) {
+  currentAlgo = algo;
+  document.querySelectorAll('.btn.active-algo').forEach(b => b.classList.remove('active-algo'));
+  btn.classList.add('active-algo');
+  resetSim();
+}
+
+function setScenario(sc, btn) {
+  currentScenario = sc;
+  document.querySelectorAll('.btn.scenario.active-scenario').forEach(b => b.classList.remove('active-scenario'));
+  btn.classList.add('active-scenario');
+  resetSim();
+}
+
+// ── INIT ──
+resetSim();
+</script>
+</body>
+</html>
